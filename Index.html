@@ -17,7 +17,7 @@
       "esri/layers/FeatureLayer"
     ], function(esriConfig, Map, MapView, FeatureLayer) {
       
-      esriConfig.apiKey = "AAPTa8U0Ljg9d6FF-W6x0mLlWYg..KC9SHDduaeVbSJ8LXqSXeAUlKnAanJimbBJ1Ba2bJJzN56DsgRoetXe9eLH_2RgEbgmDJma-5YNbeEV1Z57Kuc91UT10DKV_Q4yylAaEBQMzPKR6_K7ClJ8662UZ2eAzsfemt6miemY4Ur9ZcQUq2y_xyRYkHDV1DW6lbx_7uTVFZiP0y8zrDVH0ZRvgQVb8t8135vQflA7KrQ0Nh-UbrB-ttjEumm1jKCzW2Yi_tllWTcFmlg98CXMR6jwJKoz2QRxjpA..AT1_WM4ggmi5";
+      esriConfig.apiKey = AAPTa8U0Ljg9d6FF-W6x0mLlWYg..KC9SHDduaeVbSJ8LXqSXeAUlKnAanJimbBJ1Ba2bJJzN56DsgRoetXe9eLH_2RgEbgmDJma-5YNbeEV1Z57Kuc91UT10DKV_Q4yylAaEBQMzPKR6_K7ClJ8662UZ2eAzsfemt6miemY4Ur9ZcQUq2y_xyRYkHDV1DW6lbx_7uTVFZiP0y8zrDVH0ZRvgQVb8t8135vQflA7KrQ0Nh-UbrB-ttjEumm1jKCzW2Yi_tllWTcFmlg98CXMR6jwJKoz2QRxjpA..AT1_WM4ggmi5;
 
       const map = new Map({
         basemap: "arcgis/streets-relief" // Or "arcgis/topographic", "arcgis/imagery", etc.
@@ -32,7 +32,7 @@
 
       // Remove this block if you don't have a hosted feature layer yet
       const myLayer = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/MC252Wellhead/FeatureServer"
+        url: https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/MC252Wellhead/FeatureServer
       });
       map.add(myLayer);
     });
