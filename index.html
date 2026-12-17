@@ -47,7 +47,18 @@
         title: "MC252 wellhead and leaks",
         outFields: ["*"],
         popupEnabled: true,
-        defaultPopupTemplateEnabled: true,
+        popupTemplate: {
+          title: "MC252 Spill Site",
+          content: [{
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "LABEL", label: "Feature" },
+              { fieldName: "LATITUDE", label: "Latitude", format: { places: 5 } },
+              { fieldName: "LONGITUDE", label: "Longitude", format: { places: 5 } },
+              { fieldName: "Metadata", label: "Source notes" }
+            ]
+          }]
+        },
         labelsVisible: true,
         labelingInfo: [{
           labelExpressionInfo: { expression: "'MC252 Spill Site'" },
