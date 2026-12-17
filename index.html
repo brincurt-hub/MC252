@@ -57,7 +57,7 @@
             type: "simple-marker",
             style: "path", // five-point star
             path: "M50,0 L61,35 L98,35 L68,57 L79,91 L50,70 L21,91 L32,57 L2,35 L39,35 Z",
-            size: 14,
+            size: 7,
             color: [220, 20, 20],
             outline: { color: "white", width: 1.5 }
           }
@@ -125,7 +125,7 @@
       burns.load().then(() => {
         burns.renderer = burns.geometryType === "polygon"
           ? { type: "simple", symbol: { type: "simple-fill", color: [255, 120, 0, 0.5], outline: { color: [160, 60, 0], width: 0.75 } } }
-          : { type: "simple", symbol: { type: "picture-marker", width: 14, height: 19, yoffset: 8, url: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAzMiIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMyIj48cGF0aCBkPSJNMTIgMUMxMyA3IDIwIDExIDIwIDE5QzIwIDI2IDE2IDMxIDEyIDMxQzggMzEgNCAyNiA0IDE5QzQgMTQgNyAxMSA4IDdDOSAxMSAxMCAxMiAxMSAxMkMxMSA4IDExIDUgMTIgMVoiIGZpbGw9IiNlODU5MGMiIHN0cm9rZT0iIzdhMjUwMCIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIgMTRDMTMgMTggMTYgMjAgMTYgMjRDMTYgMjggMTQgMzAgMTIgMzBDMTAgMzAgOCAyOCA4IDI0QzggMjEgMTAgMjAgMTEgMTdDMTEuNSAxOSAxMiAxOS41IDEyIDE5LjVDMTIgMTggMTEuNiAxNiAxMiAxNFoiIGZpbGw9IiNmZmQ0M2IiLz48L3N2Zz4K" } };
+          : { type: "simple", symbol: { type: "picture-marker", width: 10.5, height: 14.25, yoffset: 6, url: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAzMiIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMyIj48cGF0aCBkPSJNMTIgMUMxMyA3IDIwIDExIDIwIDE5QzIwIDI2IDE2IDMxIDEyIDMxQzggMzEgNCAyNiA0IDE5QzQgMTQgNyAxMSA4IDdDOSAxMSAxMCAxMiAxMSAxMkMxMSA4IDExIDUgMTIgMVoiIGZpbGw9IiNlODU5MGMiIHN0cm9rZT0iIzdhMjUwMCIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIgMTRDMTMgMTggMTYgMjAgMTYgMjRDMTYgMjggMTQgMzAgMTIgMzBDMTAgMzAgOCAyOCA4IDI0QzggMjEgMTAgMjAgMTEgMTdDMTEuNSAxOSAxMiAxOS41IDEyIDE5LjVDMTIgMTggMTEuNiAxNiAxMiAxNFoiIGZpbGw9IiNmZmQ0M2IiLz48L3N2Zz4K" } };
       });
 
       const map = new Map({
