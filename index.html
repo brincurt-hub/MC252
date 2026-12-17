@@ -73,6 +73,7 @@
       const burns = new FeatureLayer({
         url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/Burns/FeatureServer/0",
         title: "In-situ burns",
+        minScale: 0, // show at every zoom level
         outFields: ["*"],
         popupTemplate: {
           title: "Burn {Burn_No}",
@@ -89,6 +90,7 @@
       const dispersant = new FeatureLayer({
         url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/AerialDispersant/FeatureServer/0",
         title: "Aerial dispersant flights",
+        minScale: 0, // show at every zoom level
         outFields: ["*"],
         opacity: 0.8,
         renderer: { type: "simple", symbol: { type: "simple-line", color: [123, 63, 160], width: 1.2 } },
