@@ -47,7 +47,13 @@
         title: "MC252 wellhead and leaks",
         outFields: ["*"],
         popupEnabled: true,
-        defaultPopupTemplateEnabled: true
+        defaultPopupTemplateEnabled: true,
+        labelsVisible: true,
+        labelingInfo: [{
+          labelExpressionInfo: { expression: "'MC252 Spill Site'" },
+          labelPlacement: "above-center",
+          symbol: { type: "text", color: "#8b1a00", haloColor: "white", haloSize: 1.5, font: { size: 13, weight: "bold" } }
+        }]
       });
 
       const map = new Map({
