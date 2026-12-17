@@ -145,7 +145,7 @@
       const timeSlider = new TimeSlider({
         container: "timeSliderDiv",
         view,
-        mode: "time-window",
+        mode: "instant", // one day at a time, no overlap with the next day
         timeZone: "UTC",
         playRate: 1000,
         stops: { interval: { value: 1, unit: "days" } }
@@ -165,9 +165,9 @@
         dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
         const day = 24 * 60 * 60 * 1000;
         const start = new Date(Math.min(a.t0, b.t0));
-        const end = new Date(Math.max(a.t1, b.t1) + day);
+        const end = new Date(Math.max(a.t1, b.t1));
         timeSlider.fullTimeExtent = { start, end };
-        timeSlider.timeExtent = { start, end: new Date(start.getTime() + day) };
+        timeSlider.timeExtent = { start, end: start };
       }).catch((err) => console.error("Time slider setup failed:", err));
     });
   </script>
