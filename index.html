@@ -58,13 +58,13 @@
       const view = new MapView({
         container: "viewDiv",
         map: map,
-        center: [-88.3659, 28.7381],
-        zoom: 17
+        center: [-89.3, 29.1],
+        zoom: 8
       });
 
-      // Zoom to the data once it loads.
+      // Report if the layer fails to load.
       wellhead.when(() => wellhead.queryExtent()).then((res) => {
-        if (res && res.extent) view.goTo(res.extent.expand(1.5));
+        // Keep the regional view set above.
       }).catch((err) => console.error("Layer failed to load:", err));
 
       view.ui.add(new Home({ view }), "top-left");
