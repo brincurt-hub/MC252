@@ -121,6 +121,41 @@
         }
       });
 
+      const pm25Symbol = (size, color) => ({ type: "simple-marker", size, color, outline: { color: [255, 255, 255, 0.6], width: 0.4 } });
+
+      const pm25 = new FeatureLayer({
+        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/PM25/FeatureServer/0",
+        title: "PM2.5 air quality",
+        minScale: 0, // show at every zoom level
+        visible: false, // turned on once the time slider is ready, so the 143,000 points never load all at once
+        outFields: ["Severity", "ActiveDate"],
+        renderer: {
+          type: "unique-value",
+          field: "Severity",
+          defaultLabel: "Other (QA flagged, not detected, no value)",
+          defaultSymbol: pm25Symbol(4, [150, 150, 150, 0.7]),
+          uniqueValueInfos: [
+            { value: "Low", label: "Low", symbol: pm25Symbol(5, [43, 147, 72, 0.8]) },
+            { value: "Caution", label: "Caution", symbol: pm25Symbol(6, [242, 193, 46, 0.9]) },
+            { value: "Elevated", label: "Elevated", symbol: pm25Symbol(7, [240, 140, 0, 0.9]) },
+            { value: "High", label: "High", symbol: pm25Symbol(8, [214, 40, 40, 0.95]) },
+            { value: "Severe", label: "Severe", symbol: pm25Symbol(9, [106, 13, 131, 0.95]) }
+          ]
+        },
+        // Draw the worst readings on top.
+        orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
+        popupTemplate: {
+          title: "PM2.5: {Severity}",
+          content: [{
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "Severity", label: "Severity" },
+              { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
+            ]
+          }]
+        }
+      });
+
       // Style the burns as small flames (or orange areas if the data were polygons).
       burns.load().then(() => {
         burns.renderer = burns.geometryType === "polygon"
@@ -130,7 +165,7 @@
 
       const map = new Map({
         basemap: "arcgis/oceans",
-        layers: [dispersant, burns, wellhead]
+        layers: [pm25, dispersant, burns, wellhead]
       });
 
       const view = new MapView({
@@ -170,13 +205,15 @@
         ]
       }).then((r) => r.features[0].attributes);
 
-      Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE")]).then(([a, b]) => {
+      Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE"), dateRange(pm25, "ActiveDate")]).then(([a, b, c]) => {
         // Set the date fields after the layers load (the services have no time settings of their own).
         burns.timeInfo = { startField: "Date_", interval: { unit: "days", value: 1 } };
         dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
+        pm25.timeInfo = { startField: "ActiveDate", interval: { unit: "days", value: 1 } };
+        pm25.visible = true;
         const day = 24 * 60 * 60 * 1000;
-        const start = new Date(Math.min(a.t0, b.t0));
-        const end = new Date(Math.max(a.t1, b.t1));
+        const start = new Date(Math.min(a.t0, b.t0, c.t0));
+        const end = new Date(Math.max(a.t1, b.t1, c.t1));
         timeSlider.fullTimeExtent = { start, end };
         timeSlider.timeExtent = { start, end: start };
       }).catch((err) => console.error("Time slider setup failed:", err));
