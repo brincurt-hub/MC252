@@ -76,7 +76,6 @@
       const burns = new FeatureLayer({
         url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/Burns/FeatureServer/0",
         title: "In-situ burns",
-        timeInfo: { startField: "Date_", interval: { unit: "days", value: 1 } },
         minScale: 0, // show at every zoom level
         outFields: ["*"],
         popupTemplate: {
@@ -94,7 +93,6 @@
       const dispersant = new FeatureLayer({
         url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/AerialDispersant/FeatureServer/0",
         title: "Aerial dispersant flights",
-        timeInfo: { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } },
         minScale: 0, // show at every zoom level
         outFields: ["*"],
         opacity: 0.8,
@@ -162,6 +160,9 @@
       }).then((r) => r.features[0].attributes);
 
       Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE")]).then(([a, b]) => {
+        // Set the date fields after the layers load (the services have no time settings of their own).
+        burns.timeInfo = { startField: "Date_", interval: { unit: "days", value: 1 } };
+        dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
         const day = 24 * 60 * 60 * 1000;
         const start = new Date(Math.min(a.t0, b.t0));
         const end = new Date(Math.max(a.t1, b.t1) + day);
