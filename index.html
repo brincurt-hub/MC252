@@ -245,16 +245,27 @@
         // Set the date fields after the layers load (the services have no time settings of their own).
         burns.timeInfo = { startField: "Date_", interval: { unit: "days", value: 1 } };
         dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
-        pm25.timeInfo = { startField: "ActiveDate", interval: { unit: "days", value: 1 } };
-        pm25.visible = true;
-        voc.timeInfo = { startField: "ActiveDate", interval: { unit: "days", value: 1 } };
-        voc.visible = true;
         const day = 24 * 60 * 60 * 1000;
         const start = new Date(Math.min(a.t0, b.t0, c.t0, d.t0));
         const end = new Date(Math.max(a.t1, b.t1, c.t1, d.t1));
         timeSlider.fullTimeExtent = { start, end };
         timeSlider.timeExtent = { start, end: start };
+        showDay(timeSlider.timeExtent);
+        pm25.visible = true;
+        voc.visible = true;
       }).catch((err) => console.error("Time slider setup failed:", err));
+
+      // PM2.5 and VOC are too large to filter in the browser, so the server sends only the selected day.
+      function showDay(te) {
+        if (!te || !te.start) return;
+        const d = new Date(te.start).toISOString().slice(0, 10);
+        const where = "ActiveDate = timestamp '" + d + " 00:00:00'";
+        pm25.definitionExpression = where;
+        voc.definitionExpression = where;
+      }
+      require(["esri/core/reactiveUtils"], (reactiveUtils) => {
+        reactiveUtils.watch(() => timeSlider.timeExtent, showDay);
+      });
     });
   </script>
 </body>
