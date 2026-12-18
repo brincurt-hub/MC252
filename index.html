@@ -322,7 +322,7 @@
         const heading = "<b>Elevated readings</b> · " + Number(m) + "/" + Number(dd) + "/" + y + "<br>";
         summary.innerHTML = heading + "Loading…";
         Promise.all(airLayers.map((l) => l.queryFeatures({
-          where: "Severity IN ('Elevated', 'High', 'Severe')",
+          where: "Severity IN ('Elevated', 'High', 'Severe') AND ActiveDate = timestamp '" + day + " 00:00:00'", // date included here; grouped counts ignore the layer's day filter
           outStatistics: [{ statisticType: "count", onStatisticField: "FID", outStatisticFieldName: "n" }],
           groupByFieldsForStatistics: ["Severity"]
         }).then((r) => {
