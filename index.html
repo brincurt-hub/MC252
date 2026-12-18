@@ -23,6 +23,9 @@
     .switch input:checked + span { background: #d62828; }
     .switch input:checked + span::before { transform: translateX(16px); }
     .switch input:focus-visible + span { outline: 2px solid #0b3a53; outline-offset: 2px; }
+    .sum-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .zoom-btn { font: inherit; font-size: 12px; padding: 1px 8px; border: 1px solid #0b3a53; background: #fff; color: #0b3a53; border-radius: 3px; cursor: pointer; flex: none; }
+    .zoom-btn:hover, .zoom-btn:focus-visible { background: #0b3a53; color: #fff; }
     #viewDiv { position: absolute; top: 48px; bottom: 0; left: 0; right: 0; }
   </style>
 </head>
@@ -319,7 +322,7 @@
       // Summary panel: Elevated, High and Severe air readings for the selected day.
       const summary = document.createElement("div");
       summary.className = "esri-widget";
-      summary.style.cssText = "padding: 8px 12px; font-size: 13px; line-height: 1.5; max-width: 240px;";
+      summary.style.cssText = "padding: 8px 12px; font-size: 13px; line-height: 1.5; max-width: 300px;";
       view.ui.add(summary, "top-left");
 
       // Switch under the panel: hide every air sample except Elevated, High and Severe readings.
@@ -335,12 +338,28 @@
       });
       const airLayers = [pm25, voc, benzene, h2s, co, so2];
       let summaryRun = 0;
+      let summaryDay = null;
+      // Zoom buttons: zoom to that pollutant's Elevated, High and Severe readings for the selected day.
+      summary.addEventListener("click", (e) => {
+        const btn = e.target.closest(".zoom-btn");
+        if (!btn || !summaryDay) return;
+        const layer = airLayers[Number(btn.dataset.i)];
+        layer.queryFeatures({
+          where: "Severity IN ('Elevated', 'High', 'Severe') AND ActiveDate = timestamp '" + summaryDay + " 00:00:00'",
+          returnGeometry: true
+        }).then((r) => {
+          if (!r.features.length) return;
+          return view.goTo({ target: r.features.map((f) => f.geometry) }, { duration: 800 })
+            .then(() => { if (view.zoom > 12) return view.goTo({ zoom: 12 }); }); // don't zoom in too far on a single spot
+        }).catch((err) => console.error("Zoom failed:", err));
+      });
       function updateSummary(day) {
         const run = ++summaryRun;
+        summaryDay = day;
         const [y, m, dd] = day.split("-");
         const heading = "<b>Elevated readings</b> · " + Number(m) + "/" + Number(dd) + "/" + y + "<br>";
         summary.innerHTML = heading + "Loading…";
-        Promise.all(airLayers.map((l) => l.queryFeatures({
+        Promise.all(airLayers.map((l, i) => l.queryFeatures({
           where: "Severity IN ('Elevated', 'High', 'Severe') AND ActiveDate = timestamp '" + day + " 00:00:00'", // date included here; grouped counts ignore the layer's day filter
           outStatistics: [{ statisticType: "count", onStatisticField: "FID", outStatisticFieldName: "n" }],
           groupByFieldsForStatistics: ["Severity"]
@@ -348,11 +367,12 @@
           const c = {};
           r.features.forEach((f) => { c[f.attributes.Severity] = f.attributes.n; });
           const parts = ["Severe", "High", "Elevated"].filter((s) => c[s]).map((s) => c[s] + " " + s);
-          return parts.length ? "<b>" + l.title.replace(" air quality", "") + "</b>: " + parts.join(", ") : null;
+          const name = l.title.replace(" air quality", "");
+          return parts.length ? '<div class="sum-row"><span><b>' + name + "</b>: " + parts.join(", ") + '</span><button class="zoom-btn" data-i="' + i + '" title="Zoom to these readings" aria-label="Zoom to ' + name + ' elevated readings">Zoom</button></div>' : null;
         }).catch(() => null))).then((lines) => {
           if (run !== summaryRun) return; // a newer day was picked while this one was loading
           const rows = lines.filter(Boolean);
-          summary.innerHTML = heading + (rows.length ? rows.join("<br>") : "None this day");
+          summary.innerHTML = heading + (rows.length ? rows.join("") : "None this day");
         });
       }
 
