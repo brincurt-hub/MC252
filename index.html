@@ -350,7 +350,9 @@
         }).then((r) => {
           if (!r.features.length) return;
           return view.goTo({ target: r.features.map((f) => f.geometry) }, { duration: 800 })
-            .then(() => { if (view.zoom > 12) return view.goTo({ zoom: 12 }); }); // don't zoom in too far on a single spot
+            .then(() => view.zoom > 12
+              ? view.goTo({ zoom: 12 }) // don't zoom in too far on a single spot
+              : view.goTo(view.extent.expand(1.4))); // leave a margin so readings aren't hidden under the panel or slider
         }).catch((err) => console.error("Zoom failed:", err));
       });
       function updateSummary(day) {
