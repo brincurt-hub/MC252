@@ -277,7 +277,11 @@
           { statisticType: "min", onStatisticField: field, outStatisticFieldName: "t0" },
           { statisticType: "max", onStatisticField: field, outStatisticFieldName: "t1" }
         ]
-      }).then((r) => r.features[0].attributes).catch((err) => {
+      }).then((r) => {
+        const a = r.features[0].attributes;
+        // A layer with no dates (all empty) is left out of the slider's date range.
+        return a.t0 == null || a.t1 == null ? { t0: Infinity, t1: -Infinity } : a;
+      }).catch((err) => {
         // If one layer can't load (for example, the API key doesn't cover it), keep going with the others.
         console.warn(layer.title + " could not be loaded:", err);
         return { t0: Infinity, t1: -Infinity };
