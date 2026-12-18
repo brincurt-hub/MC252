@@ -277,7 +277,11 @@
           { statisticType: "min", onStatisticField: field, outStatisticFieldName: "t0" },
           { statisticType: "max", onStatisticField: field, outStatisticFieldName: "t1" }
         ]
-      }).then((r) => r.features[0].attributes);
+      }).then((r) => r.features[0].attributes).catch((err) => {
+        // If one layer can't load (for example, the API key doesn't cover it), keep going with the others.
+        console.warn(layer.title + " could not be loaded:", err);
+        return { t0: Infinity, t1: -Infinity };
+      });
 
       Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE"), dateRange(pm25, "ActiveDate"), dateRange(voc, "ActiveDate"), dateRange(benzene, "ActiveDate"), dateRange(h2s, "ActiveDate")]).then(([a, b, c, d, e, f]) => {
         // Set the date fields after the layers load (the services have no time settings of their own).
