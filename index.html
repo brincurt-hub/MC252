@@ -192,6 +192,44 @@
         }
       });
 
+      // Benzene and H2S use the same severity colors as PM2.5 and VOC, with their own marker shapes.
+      const airSymbol = (style, size, color, outline = [60, 60, 60, 0.7]) => ({ type: "simple-marker", style, size, color, outline: { color: outline, width: 0.5 } });
+      const airLayer = (service, title, label, style) => new FeatureLayer({
+        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/" + service + "/FeatureServer/0",
+        title,
+        minScale: 0, // show at every zoom level
+        visible: false, // turned on once the time slider is ready
+        outFields: ["Severity", "ActiveDate"],
+        renderer: {
+          type: "unique-value",
+          field: "Severity",
+          defaultLabel: "Other (QA flagged, no value)",
+          defaultSymbol: airSymbol(style, 5, [150, 150, 150, 0.7]),
+          uniqueValueInfos: [
+            { value: "Not Detected", label: "Not detected", symbol: airSymbol(style, 4, [100, 100, 100, 0.6], [255, 255, 255, 0]) },
+            { value: "Low", label: "Low", symbol: airSymbol(style, 6, [43, 147, 72, 0.85]) },
+            { value: "Caution", label: "Caution", symbol: airSymbol(style, 7, [242, 193, 46, 0.9]) },
+            { value: "Elevated", label: "Elevated", symbol: airSymbol(style, 8, [240, 140, 0, 0.9]) },
+            { value: "High", label: "High", symbol: airSymbol(style, 9, [214, 40, 40, 0.95]) },
+            { value: "Severe", label: "Severe", symbol: airSymbol(style, 10, [106, 13, 131, 0.95]) }
+          ]
+        },
+        // Draw the worst readings on top.
+        orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
+        popupTemplate: {
+          title: label + ": {Severity}",
+          content: [{
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "Severity", label: "Severity" },
+              { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
+            ]
+          }]
+        }
+      });
+      const benzene = airLayer("Benzene", "Benzene air quality", "Benzene", "square");
+      const h2s = airLayer("H2S", "H2S air quality", "H2S", "triangle");
+
       // Style the burns as small flames (or orange areas if the data were polygons).
       burns.load().then(() => {
         burns.renderer = burns.geometryType === "polygon"
@@ -201,7 +239,7 @@
 
       const map = new Map({
         basemap: "arcgis/oceans",
-        layers: [pm25, voc, dispersant, burns, wellhead]
+        layers: [pm25, voc, benzene, h2s, dispersant, burns, wellhead]
       });
 
       const view = new MapView({
@@ -241,18 +279,20 @@
         ]
       }).then((r) => r.features[0].attributes);
 
-      Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE"), dateRange(pm25, "ActiveDate"), dateRange(voc, "ActiveDate")]).then(([a, b, c, d]) => {
+      Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE"), dateRange(pm25, "ActiveDate"), dateRange(voc, "ActiveDate"), dateRange(benzene, "ActiveDate"), dateRange(h2s, "ActiveDate")]).then(([a, b, c, d, e, f]) => {
         // Set the date fields after the layers load (the services have no time settings of their own).
         burns.timeInfo = { startField: "Date_", interval: { unit: "days", value: 1 } };
         dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
         const day = 24 * 60 * 60 * 1000;
-        const start = new Date(Math.min(a.t0, b.t0, c.t0, d.t0));
-        const end = new Date(Math.max(a.t1, b.t1, c.t1, d.t1));
+        const start = new Date(Math.min(a.t0, b.t0, c.t0, d.t0, e.t0, f.t0));
+        const end = new Date(Math.max(a.t1, b.t1, c.t1, d.t1, e.t1, f.t1));
         timeSlider.fullTimeExtent = { start, end };
         timeSlider.timeExtent = { start, end: start };
         showDay(timeSlider.timeExtent);
         pm25.visible = true;
         voc.visible = true;
+        benzene.visible = true;
+        h2s.visible = true;
       }).catch((err) => console.error("Time slider setup failed:", err));
 
       // PM2.5 and VOC are too large to filter in the browser, so the server sends only the selected day.
@@ -262,6 +302,8 @@
         const where = "ActiveDate = timestamp '" + d + " 00:00:00'";
         pm25.definitionExpression = where;
         voc.definitionExpression = where;
+        benzene.definitionExpression = where;
+        h2s.definitionExpression = where;
       }
       require(["esri/core/reactiveUtils"], (reactiveUtils) => {
         reactiveUtils.watch(() => timeSlider.timeExtent, showDay);
