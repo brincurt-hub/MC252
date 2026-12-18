@@ -16,6 +16,13 @@
     #header h1 { font-size: 17px; font-weight: 600; margin: 0; }
     #header span { font-size: 13px; opacity: .8; }
     #timeSliderDiv { position: absolute; left: 50%; transform: translateX(-50%); bottom: 28px; width: min(640px, 92vw); z-index: 2; }
+    .switch { position: relative; width: 34px; height: 18px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch span { position: absolute; inset: 0; background: #bbb; border-radius: 9px; transition: background .2s; }
+    .switch span::before { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; background: #fff; border-radius: 50%; transition: transform .2s; }
+    .switch input:checked + span { background: #d62828; }
+    .switch input:checked + span::before { transform: translateX(16px); }
+    .switch input:focus-visible + span { outline: 2px solid #0b3a53; outline-offset: 2px; }
     #viewDiv { position: absolute; top: 48px; bottom: 0; left: 0; right: 0; }
   </style>
 </head>
@@ -314,6 +321,18 @@
       summary.className = "esri-widget";
       summary.style.cssText = "padding: 8px 12px; font-size: 13px; line-height: 1.5; max-width: 240px;";
       view.ui.add(summary, "top-left");
+
+      // Switch under the panel: hide every air sample except Elevated, High and Severe readings.
+      let elevatedOnly = false;
+      const toggle = document.createElement("label");
+      toggle.className = "esri-widget";
+      toggle.style.cssText = "display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;";
+      toggle.innerHTML = '<span class="switch"><input type="checkbox" role="switch"><span></span></span> Elevated readings only';
+      view.ui.add(toggle, "top-left");
+      toggle.querySelector("input").addEventListener("change", (e) => {
+        elevatedOnly = e.target.checked;
+        showDay(timeSlider.timeExtent);
+      });
       const airLayers = [pm25, voc, benzene, h2s, co, so2];
       let summaryRun = 0;
       function updateSummary(day) {
@@ -341,7 +360,7 @@
       function showDay(te) {
         if (!te || !te.start) return;
         const d = new Date(te.start).toISOString().slice(0, 10);
-        const where = "ActiveDate = timestamp '" + d + " 00:00:00'";
+        const where = "ActiveDate = timestamp '" + d + " 00:00:00'" + (elevatedOnly ? " AND Severity IN ('Elevated', 'High', 'Severe')" : "");
         pm25.definitionExpression = where;
         voc.definitionExpression = where;
         benzene.definitionExpression = where;
