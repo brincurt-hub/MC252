@@ -308,6 +308,14 @@
         const day = 24 * 60 * 60 * 1000;
         const start = new Date(Math.min(a.t0, b.t0, c.t0, d.t0, e.t0, f.t0, g.t0, h.t0));
         const end = new Date(Math.max(a.t1, b.t1, c.t1, d.t1, e.t1, f.t1, g.t1, h.t1));
+        if (isNaN(start) || isNaN(end)) {
+          // No layer returned any dates, which usually means ArcGIS refused the API key.
+          dataFailed = true;
+          document.getElementById("timeSliderDiv").style.display = "none";
+          summary.innerHTML = "<b>Map data couldn't load.</b><br>ArcGIS refused access to the layers. The API key may have expired or lost access to them.";
+          toggle.style.display = "none";
+          return;
+        }
         timeSlider.fullTimeExtent = { start, end };
         timeSlider.timeExtent = { start, end: start };
         showDay(timeSlider.timeExtent);
@@ -339,6 +347,7 @@
       const airLayers = [pm25, voc, benzene, h2s, co, so2];
       let summaryRun = 0;
       let summaryDay = null;
+      let dataFailed = false;
       // Zoom buttons: zoom to that pollutant's Elevated, High and Severe readings for the selected day.
       summary.addEventListener("click", (e) => {
         const btn = e.target.closest(".zoom-btn");
@@ -380,7 +389,7 @@
 
       // PM2.5 and VOC are too large to filter in the browser, so the server sends only the selected day.
       function showDay(te) {
-        if (!te || !te.start) return;
+        if (dataFailed || !te || !te.start) return;
         const d = new Date(te.start).toISOString().slice(0, 10);
         const where = "ActiveDate = timestamp '" + d + " 00:00:00'" + (elevatedOnly ? " AND Severity IN ('Elevated', 'High', 'Severe')" : "");
         pm25.definitionExpression = where;
