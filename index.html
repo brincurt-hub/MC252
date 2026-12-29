@@ -43,6 +43,10 @@
       "esri/Map",
       "esri/views/MapView",
       "esri/layers/FeatureLayer",
+      "esri/layers/GeoJSONLayer",
+      "esri/Graphic",
+      "esri/geometry/Multipoint",
+      "esri/core/reactiveUtils",
       "esri/widgets/Home",
       "esri/widgets/Legend",
       "esri/widgets/Expand",
@@ -50,17 +54,35 @@
       "esri/widgets/BasemapToggle",
       "esri/widgets/LayerList",
       "esri/widgets/TimeSlider"
-    ], function (esriConfig, Map, MapView, FeatureLayer, Home, Legend, Expand, ScaleBar, BasemapToggle, LayerList, TimeSlider) {
+    ], function (esriConfig, Map, MapView, FeatureLayer, GeoJSONLayer, Graphic, Multipoint, reactiveUtils, Home, Legend, Expand, ScaleBar, BasemapToggle, LayerList, TimeSlider) {
 
-      // Paste your API key from the MC252 credential in ArcGIS between the quotes.
+      // The map data lives in this repo's data folder. The API key is only used for the basemaps.
       // It only works from https://brincurt-hub.github.io.
       esriConfig.apiKey = "AAPTakHAc-BrprgmPaZqcYLIe5A..QkuHTMOs9W8X0fv8u3gwQwEcqbDZ8Dg_vbmmzRlk8dF6dBkTp0TUciraBxrkTPzG4C3jVBFJhERjV8-KHKBdyn48gKfGXccJVMLUMjcdZKRqsB1PWjnxllX-HTNwlVoiitVxUfJuS6UEIypbR3AbRypwYiGcV4GJY-R1JJPH0wpaJcsbU7F_q9wRKVGHMlP5ng2Oht0Bcp_oVi4ca7d3f-emO6sgYjEDpkw4-t0xe2SC4JNqwyRU57GscflzUNHv5-k7X2S2PnCmdrxhYrPXoTI.AT1_WM4ggmi5";
 
+      const wgs84 = { wkid: 4326 };
+      const elevatedWhere = "Severity IN ('Elevated', 'High', 'Severe')";
+      // Shows a "YYYY-MM-DD" day field as M/D/YYYY in popups.
+      const dayText = [{ name: "day", expression: "var p = Split($feature.Day, '-'); return Number(p[1]) + '/' + Number(p[2]) + '/' + p[0]" }];
+
+      // Spill site: a single point, so it is written into the page.
       const wellhead = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/MC252Wellhead/FeatureServer/0",
         title: "Spill Site",
-        outFields: ["*"],
-        popupEnabled: true,
+        source: [new Graphic({
+          geometry: { type: "point", longitude: -88.38716, latitude: 28.73667 },
+          attributes: { ObjectID: 1, LABEL: "MC252 Wellhead", LATITUDE: 28.73667, LONGITUDE: -88.38716, X: 950687.84, Y: 3187546.11 }
+        })],
+        objectIdField: "ObjectID",
+        fields: [
+          { name: "ObjectID", type: "oid" },
+          { name: "LABEL", type: "string" },
+          { name: "LATITUDE", type: "double" },
+          { name: "LONGITUDE", type: "double" },
+          { name: "X", type: "double" },
+          { name: "Y", type: "double" }
+        ],
+        geometryType: "point",
+        spatialReference: wgs84,
         renderer: {
           type: "simple",
           symbol: {
@@ -81,8 +103,7 @@
               { fieldName: "LATITUDE", label: "Latitude", format: { places: 5 } },
               { fieldName: "LONGITUDE", label: "Longitude", format: { places: 5 } },
               { fieldName: "X", label: "X (UTM 15N, meters)", format: { places: 2, digitSeparator: false } },
-              { fieldName: "Y", label: "Y (UTM 15N, meters)", format: { places: 2, digitSeparator: false } },
-              { fieldName: "Metadata", label: "Source notes" }
+              { fieldName: "Y", label: "Y (UTM 15N, meters)", format: { places: 2, digitSeparator: false } }
             ]
           }]
         },
@@ -94,36 +115,39 @@
         }]
       });
 
-      const burns = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/Burns/FeatureServer/0",
+      const burns = new GeoJSONLayer({
+        url: "data/burns.geojson",
         title: "In-situ burns",
-        minScale: 0, // show at every zoom level
+        definitionExpression: "1=0", // nothing shows until a day is picked
         outFields: ["*"],
+        renderer: { type: "simple", symbol: { type: "picture-marker", width: 10.5, height: 14.25, yoffset: 6, url: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAzMiIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMyIj48cGF0aCBkPSJNMTIgMUMxMyA3IDIwIDExIDIwIDE5QzIwIDI2IDE2IDMxIDEyIDMxQzggMzEgNCAyNiA0IDE5QzQgMTQgNyAxMSA4IDdDOSAxMSAxMCAxMiAxMSAxMkMxMSA4IDExIDUgMTIgMVoiIGZpbGw9IiNlODU5MGMiIHN0cm9rZT0iIzdhMjUwMCIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIgMTRDMTMgMTggMTYgMjAgMTYgMjRDMTYgMjggMTQgMzAgMTIgMzBDMTAgMzAgOCAyOCA4IDI0QzggMjEgMTAgMjAgMTEgMTdDMTEuNSAxOSAxMiAxOS41IDEyIDE5LjVDMTIgMTggMTEuNiAxNiAxMiAxNFoiIGZpbGw9IiNmZmQ0M2IiLz48L3N2Zz4K" } },
         popupTemplate: {
           title: "Burn {Burn_No}",
+          expressionInfos: dayText,
           content: [{
             type: "fields",
             fieldInfos: [
               { fieldName: "Burn_No", label: "Burn number" },
-              { fieldName: "Date_", label: "Date", format: { dateFormat: "short-date" } }
+              { fieldName: "expression/day", label: "Date" }
             ]
           }]
         }
       });
 
-      const dispersant = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/AerialDispersant/FeatureServer/0",
+      const dispersant = new GeoJSONLayer({
+        url: "data/aerialdispersant.geojson",
         title: "Aerial dispersant flights",
-        minScale: 0, // show at every zoom level
+        definitionExpression: "1=0",
         outFields: ["*"],
         opacity: 0.8,
         renderer: { type: "simple", symbol: { type: "simple-line", color: [123, 63, 160], width: 1.2 } },
         popupTemplate: {
           title: "Dispersant flight",
+          expressionInfos: dayText,
           content: [{
             type: "fields",
             fieldInfos: [
-              { fieldName: "FLIGHTDATE", label: "Flight date", format: { dateFormat: "short-date" } },
+              { fieldName: "expression/day", label: "Flight date" },
               { fieldName: "QUANTITY", label: "Quantity", format: { places: 0, digitSeparator: true } },
               { fieldName: "DISPERSANT", label: "Dispersant code", format: { places: 0, digitSeparator: false } }
             ]
@@ -131,125 +155,66 @@
         }
       });
 
-      const pm25Symbol = (size, color) => ({ type: "simple-marker", size, color, outline: { color: [255, 255, 255, 0.6], width: 0.4 } });
-
-      const pm25 = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/PM25/FeatureServer/0",
-        title: "PM2.5 air quality",
-        minScale: 0, // show at every zoom level
-        visible: false, // turned on once the time slider is ready, so the 143,000 points never load all at once
-        outFields: ["Severity", "ActiveDate"],
-        renderer: {
-          type: "unique-value",
-          field: "Severity",
-          defaultLabel: "Other (QA flagged, not detected, no value)",
-          defaultSymbol: pm25Symbol(4, [150, 150, 150, 0.7]),
-          uniqueValueInfos: [
-            { value: "Low", label: "Low", symbol: pm25Symbol(5, [43, 147, 72, 0.8]) },
-            { value: "Caution", label: "Caution", symbol: pm25Symbol(6, [242, 193, 46, 0.9]) },
-            { value: "Elevated", label: "Elevated", symbol: pm25Symbol(7, [240, 140, 0, 0.9]) },
-            { value: "High", label: "High", symbol: pm25Symbol(8, [214, 40, 40, 0.95]) },
-            { value: "Severe", label: "Severe", symbol: pm25Symbol(9, [106, 13, 131, 0.95]) }
-          ]
-        },
-        // Draw the worst readings on top.
-        orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
-        popupTemplate: {
-          title: "PM2.5: {Severity}",
-          content: [{
-            type: "fields",
-            fieldInfos: [
-              { fieldName: "Severity", label: "Severity" },
-              { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
-            ]
-          }]
-        }
-      });
-
-      const vocSymbol = (size, color, outline = [60, 60, 60, 0.7]) => ({ type: "simple-marker", style: "diamond", size, color, outline: { color: outline, width: 0.5 } });
-
-      const voc = new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/VOC/FeatureServer/0",
-        title: "VOC air quality",
-        minScale: 0, // show at every zoom level
-        visible: false, // turned on once the time slider is ready, so the 267,000 points never load all at once
-        outFields: ["Severity", "ActiveDate"],
-        renderer: {
-          type: "unique-value",
-          field: "Severity",
-          defaultLabel: "Other (QA flagged, no value)",
-          defaultSymbol: vocSymbol(5, [150, 150, 150, 0.7]),
-          uniqueValueInfos: [
-            { value: "Not Detected", label: "Not detected", symbol: vocSymbol(4, [100, 100, 100, 0.6], [255, 255, 255, 0]) },
-            { value: "Low", label: "Low", symbol: vocSymbol(6, [43, 147, 72, 0.85]) },
-            { value: "Caution", label: "Caution", symbol: vocSymbol(7, [242, 193, 46, 0.9]) },
-            { value: "Elevated", label: "Elevated", symbol: vocSymbol(8, [240, 140, 0, 0.9]) },
-            { value: "High", label: "High", symbol: vocSymbol(9, [214, 40, 40, 0.95]) },
-            { value: "Severe", label: "Severe", symbol: vocSymbol(10, [106, 13, 131, 0.95]) }
-          ]
-        },
-        // Draw the worst readings on top.
-        orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
-        popupTemplate: {
-          title: "VOC: {Severity}",
-          content: [{
-            type: "fields",
-            fieldInfos: [
-              { fieldName: "Severity", label: "Severity" },
-              { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
-            ]
-          }]
-        }
-      });
-
-      // Benzene and H2S use the same severity colors as PM2.5 and VOC, with their own marker shapes.
-      const airSymbol = (style, size, color, outline = [60, 60, 60, 0.7]) => (style === "cross" || style === "x")
+      // Air readings: each pollutant has one file per month in data/<pollutant>/, loaded when a day in that month is picked.
+      const sevColors = { "Not Detected": [100, 100, 100, 0.6], Low: [43, 147, 72, 0.85], Caution: [242, 193, 46, 0.9], Elevated: [240, 140, 0, 0.9], High: [214, 40, 40, 0.95], Severe: [106, 13, 131, 0.95] };
+      const sevSizes = { "Not Detected": 4, Low: 6, Caution: 7, Elevated: 8, High: 9, Severe: 10 };
+      const markerSymbol = (style, size, color, outline = [60, 60, 60, 0.7]) => (style === "cross" || style === "x")
         ? { type: "simple-marker", style, size: style === "x" ? size : size + 2, color, outline: { color, width: style === "x" ? 1 : 2 } } // + and x markers are drawn with their outline, so it takes the severity color
-        : { type: "simple-marker", style, size, color, outline: { color: outline, width: 0.5 } };
-      const airLayer = (service, title, label, style) => new FeatureLayer({
-        url: "https://services9.arcgis.com/w2S4EytTdRfsqEVO/arcgis/rest/services/" + service + "/FeatureServer/0",
-        title,
-        minScale: 0, // show at every zoom level
-        visible: false, // turned on once the time slider is ready
-        outFields: ["Severity", "ActiveDate"],
-        renderer: {
-          type: "unique-value",
-          field: "Severity",
-          defaultLabel: "Other (QA flagged, no value)",
-          defaultSymbol: airSymbol(style, 5, [150, 150, 150, 0.7]),
-          uniqueValueInfos: [
-            { value: "Not Detected", label: "Not detected", symbol: airSymbol(style, 4, [100, 100, 100, 0.6], [255, 255, 255, 0]) },
-            { value: "Low", label: "Low", symbol: airSymbol(style, 6, [43, 147, 72, 0.85]) },
-            { value: "Caution", label: "Caution", symbol: airSymbol(style, 7, [242, 193, 46, 0.9]) },
-            { value: "Elevated", label: "Elevated", symbol: airSymbol(style, 8, [240, 140, 0, 0.9]) },
-            { value: "High", label: "High", symbol: airSymbol(style, 9, [214, 40, 40, 0.95]) },
-            { value: "Severe", label: "Severe", symbol: airSymbol(style, 10, [106, 13, 131, 0.95]) }
-          ]
-        },
-        // Draw the worst readings on top.
-        orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
-        popupTemplate: {
-          title: label + ": {Severity}",
-          content: [{
-            type: "fields",
-            fieldInfos: [
-              { fieldName: "Severity", label: "Severity" },
-              { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
-            ]
-          }]
-        }
-      });
-      const benzene = airLayer("Benzene", "Benzene air quality", "Benzene", "square");
-      const h2s = airLayer("H2S", "H2S air quality", "H2S", "triangle");
-      const co = airLayer("CO", "CO air quality", "CO", "cross");
-      const so2 = airLayer("SO2", "SO2 air quality", "SO2", "x");
+        : { type: "simple-marker", style, size, color, outline: { color: outline, width: style === "circle" ? 0.4 : 0.5 } };
+      const pm25Symbol = (size, color) => markerSymbol("circle", size, color, [255, 255, 255, 0.6]);
 
-      // Style the burns as small flames (or orange areas if the data were polygons).
-      burns.load().then(() => {
-        burns.renderer = burns.geometryType === "polygon"
-          ? { type: "simple", symbol: { type: "simple-fill", color: [255, 120, 0, 0.5], outline: { color: [160, 60, 0], width: 0.75 } } }
-          : { type: "simple", symbol: { type: "picture-marker", width: 10.5, height: 14.25, yoffset: 6, url: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAzMiIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMyIj48cGF0aCBkPSJNMTIgMUMxMyA3IDIwIDExIDIwIDE5QzIwIDI2IDE2IDMxIDEyIDMxQzggMzEgNCAyNiA0IDE5QzQgMTQgNyAxMSA4IDdDOSAxMSAxMCAxMiAxMSAxMkMxMSA4IDExIDUgMTIgMVoiIGZpbGw9IiNlODU5MGMiIHN0cm9rZT0iIzdhMjUwMCIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIgMTRDMTMgMTggMTYgMjAgMTYgMjRDMTYgMjggMTQgMzAgMTIgMzBDMTAgMzAgOCAyOCA4IDI0QzggMjEgMTAgMjAgMTEgMTdDMTEuNSAxOSAxMiAxOS41IDEyIDE5LjVDMTIgMTggMTEuNiAxNiAxMiAxNFoiIGZpbGw9IiNmZmQ0M2IiLz48L3N2Zz4K" } };
-      });
+      const airLayer = (key, title, label, style) => {
+        const sym = style === "circle" ? pm25Symbol : (size, color, outline) => markerSymbol(style, size, color, outline);
+        const infos = Object.keys(sevColors)
+          .filter((s) => !(style === "circle" && s === "Not Detected")) // PM2.5 has no "not detected" class of its own
+          .map((s) => ({
+            value: s,
+            label: s === "Not Detected" ? "Not detected" : s,
+            symbol: s === "Not Detected" ? sym(4, sevColors[s], [255, 255, 255, 0]) : sym(style === "circle" ? sevSizes[s] - 1 : sevSizes[s], sevColors[s])
+          }));
+        const layer = new FeatureLayer({
+          title,
+          source: [],
+          objectIdField: "ObjectID",
+          fields: [
+            { name: "ObjectID", type: "oid" },
+            { name: "Severity", type: "string" },
+            { name: "ActiveDate", type: "date" }
+          ],
+          geometryType: "point",
+          spatialReference: wgs84,
+          renderer: {
+            type: "unique-value",
+            field: "Severity",
+            defaultLabel: style === "circle" ? "Other (QA flagged, not detected, no value)" : "Other (QA flagged, no value)",
+            defaultSymbol: sym(style === "circle" ? 4 : 5, [150, 150, 150, 0.7]),
+            uniqueValueInfos: infos
+          },
+          // Draw the worst readings on top.
+          orderBy: [{ valueExpression: "Decode($feature.Severity, 'Severe', 5, 'High', 4, 'Elevated', 3, 'Caution', 2, 'Low', 1, 0)", order: "descending" }],
+          popupTemplate: {
+            title: label + ": {Severity}",
+            content: [{
+              type: "fields",
+              fieldInfos: [
+                { fieldName: "Severity", label: "Severity" },
+                { fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }
+              ]
+            }]
+          }
+        });
+        layer.dataKey = key;
+        layer.shownIds = [];
+        layer.queue = Promise.resolve();
+        return layer;
+      };
+      const pm25 = airLayer("pm25", "PM2.5 air quality", "PM2.5", "circle");
+      const voc = airLayer("voc", "VOC air quality", "VOC", "diamond");
+      const benzene = airLayer("benzene", "Benzene air quality", "Benzene", "square");
+      const h2s = airLayer("h2s", "H2S air quality", "H2S", "triangle");
+      const co = airLayer("co", "CO air quality", "CO", "cross");
+      const so2 = airLayer("so2", "SO2 air quality", "SO2", "x");
+      const airLayers = [pm25, voc, benzene, h2s, co, so2];
 
       const map = new Map({
         basemap: "arcgis/oceans",
@@ -263,11 +228,6 @@
         timeZone: "UTC",
         zoom: 8
       });
-
-      // Report if the layer fails to load.
-      wellhead.when(() => wellhead.queryExtent()).then((res) => {
-        // Keep the regional view set above.
-      }).catch((err) => console.error("Layer failed to load:", err));
 
       view.ui.add(new Home({ view }), "top-left");
       view.ui.add(new Expand({ view, content: new LayerList({ view }), expandIcon: "layers", expandTooltip: "Layers", expanded: false }), "top-right");
@@ -285,123 +245,110 @@
         stops: { interval: { value: 1, unit: "days" } }
       });
 
-      const dateRange = (layer, field) => layer.queryFeatures({
-        where: "1=1",
-        outStatistics: [
-          { statisticType: "min", onStatisticField: field, outStatisticFieldName: "t0" },
-          { statisticType: "max", onStatisticField: field, outStatisticFieldName: "t1" }
-        ]
-      }).then((r) => {
-        const a = r.features[0].attributes;
-        // A layer with no dates (all empty) is left out of the slider's date range.
-        return a.t0 == null || a.t1 == null ? { t0: Infinity, t1: -Infinity } : a;
-      }).catch((err) => {
-        // If one layer can't load (for example, the API key doesn't cover it), keep going with the others.
-        console.warn(layer.title + " could not be loaded:", err);
-        return { t0: Infinity, t1: -Infinity };
-      });
-
-      Promise.all([dateRange(burns, "Date_"), dateRange(dispersant, "FLIGHTDATE"), dateRange(pm25, "ActiveDate"), dateRange(voc, "ActiveDate"), dateRange(benzene, "ActiveDate"), dateRange(h2s, "ActiveDate"), dateRange(co, "ActiveDate"), dateRange(so2, "ActiveDate")]).then(([a, b, c, d, e, f, g, h]) => {
-        // Set the date fields after the layers load (the services have no time settings of their own).
-        burns.timeInfo = { startField: "Date_", interval: { unit: "days", value: 1 } };
-        dispersant.timeInfo = { startField: "FLIGHTDATE", interval: { unit: "days", value: 1 } };
-        const day = 24 * 60 * 60 * 1000;
-        const start = new Date(Math.min(a.t0, b.t0, c.t0, d.t0, e.t0, f.t0, g.t0, h.t0));
-        const end = new Date(Math.max(a.t1, b.t1, c.t1, d.t1, e.t1, f.t1, g.t1, h.t1));
-        if (isNaN(start) || isNaN(end)) {
-          // No layer returned any dates, which usually means ArcGIS refused the API key.
-          dataFailed = true;
-          document.getElementById("timeSliderDiv").style.display = "none";
-          summary.innerHTML = "<b>Map data couldn't load.</b><br>ArcGIS refused access to the layers. The API key may have expired or lost access to them.";
-          toggle.style.display = "none";
-          return;
-        }
-        timeSlider.fullTimeExtent = { start, end };
-        timeSlider.timeExtent = { start, end: start };
-        showDay(timeSlider.timeExtent);
-        pm25.visible = true;
-        voc.visible = true;
-        benzene.visible = true;
-        h2s.visible = true;
-        co.visible = true;
-        so2.visible = true;
-      }).catch((err) => console.error("Time slider setup failed:", err));
-
       // Summary panel: Elevated, High and Severe air readings for the selected day.
       const summary = document.createElement("div");
       summary.className = "esri-widget";
       summary.style.cssText = "padding: 8px 12px; font-size: 13px; line-height: 1.5; max-width: 300px;";
+      summary.textContent = "Loading…";
       view.ui.add(summary, "top-left");
 
       // Switch under the panel: hide every air sample except Elevated, High and Severe readings.
-      let elevatedOnly = false;
       const toggle = document.createElement("label");
       toggle.className = "esri-widget";
       toggle.style.cssText = "display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;";
       toggle.innerHTML = '<span class="switch"><input type="checkbox" role="switch"><span></span></span> Elevated readings only';
       view.ui.add(toggle, "top-left");
       toggle.querySelector("input").addEventListener("change", (e) => {
-        elevatedOnly = e.target.checked;
-        showDay(timeSlider.timeExtent);
+        airLayers.forEach((l) => { l.definitionExpression = e.target.checked ? elevatedWhere : null; });
       });
-      const airLayers = [pm25, voc, benzene, h2s, co, so2];
-      let summaryRun = 0;
+
+      let index = null;      // data/index.json: which days each pollutant has
+      let dayPoints = [];    // the selected day's readings for each air layer: [lon, lat, severity number]
       let summaryDay = null;
-      let dataFailed = false;
+      let dayRun = 0;
+      const cache = {};
+      const isElevated = (p) => p[2] >= 3 && p[2] <= 5; // Elevated, High, Severe
+
+      function fetchDay(layer, day) {
+        if (!index.air[layer.dataKey] || !index.air[layer.dataKey].includes(day)) return Promise.resolve([]);
+        // One file per pollutant per month, holding that month's days; fetched once, then reused.
+        const url = "data/" + layer.dataKey + "/" + day.slice(0, 7) + ".json";
+        if (!cache[url]) cache[url] = fetch(url).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+        return cache[url].then((month) => month[day] || []);
+      }
+
+      // Swap one layer's readings for the new day's (one swap at a time per layer).
+      function showPoints(layer, points, day) {
+        const t = Date.parse(day + "T00:00:00Z");
+        layer.queue = layer.queue.then(() => layer.applyEdits({
+          deleteFeatures: layer.shownIds.map((objectId) => ({ objectId })),
+          addFeatures: points.map((p) => new Graphic({
+            geometry: { type: "point", longitude: p[0], latitude: p[1] },
+            attributes: { Severity: index.severities[p[2]], ActiveDate: t }
+          }))
+        })).then((res) => {
+          layer.shownIds = res.addFeatureResults.filter((r) => !r.error).map((r) => r.objectId);
+        }).catch((err) => console.error(layer.title + " failed to update:", err));
+        return layer.queue;
+      }
+
       // Zoom buttons: zoom to that pollutant's Elevated, High and Severe readings for the selected day.
       summary.addEventListener("click", (e) => {
         const btn = e.target.closest(".zoom-btn");
         if (!btn || !summaryDay) return;
-        const layer = airLayers[Number(btn.dataset.i)];
-        layer.queryFeatures({
-          where: "Severity IN ('Elevated', 'High', 'Severe') AND ActiveDate = timestamp '" + summaryDay + " 00:00:00'",
-          returnGeometry: true
-        }).then((r) => {
-          if (!r.features.length) return;
-          return view.goTo({ target: r.features.map((f) => f.geometry) }, { duration: 800 })
-            .then(() => view.zoom > 12
-              ? view.goTo({ zoom: 12 }) // don't zoom in too far on a single spot
-              : view.goTo(view.extent.expand(1.4))); // leave a margin so readings aren't hidden under the panel or slider
-        }).catch((err) => console.error("Zoom failed:", err));
+        const pts = (dayPoints[Number(btn.dataset.i)] || []).filter(isElevated);
+        if (!pts.length) return;
+        view.goTo(new Multipoint({ points: pts.map((p) => [p[0], p[1]]), spatialReference: wgs84 }), { duration: 800 })
+          .then(() => view.zoom > 12
+            ? view.goTo({ zoom: 12 }) // don't zoom in too far on a single spot
+            : view.goTo(view.extent.expand(1.4))) // leave a margin so readings aren't hidden under the panel or slider
+          .catch((err) => console.error("Zoom failed:", err));
       });
+
       function updateSummary(day) {
-        const run = ++summaryRun;
-        summaryDay = day;
         const [y, m, dd] = day.split("-");
         const heading = "<b>Elevated readings</b> · " + Number(m) + "/" + Number(dd) + "/" + y + "<br>";
-        summary.innerHTML = heading + "Loading…";
-        Promise.all(airLayers.map((l, i) => l.queryFeatures({
-          where: "Severity IN ('Elevated', 'High', 'Severe') AND ActiveDate = timestamp '" + day + " 00:00:00'", // date included here; grouped counts ignore the layer's day filter
-          outStatistics: [{ statisticType: "count", onStatisticField: "FID", outStatisticFieldName: "n" }],
-          groupByFieldsForStatistics: ["Severity"]
-        }).then((r) => {
+        const rows = airLayers.map((l, i) => {
           const c = {};
-          r.features.forEach((f) => { c[f.attributes.Severity] = f.attributes.n; });
+          (dayPoints[i] || []).filter(isElevated).forEach((p) => { const s = index.severities[p[2]]; c[s] = (c[s] || 0) + 1; });
           const parts = ["Severe", "High", "Elevated"].filter((s) => c[s]).map((s) => c[s] + " " + s);
           const name = l.title.replace(" air quality", "");
           return parts.length ? '<div class="sum-row"><span><b>' + name + "</b>: " + parts.join(", ") + '</span><button class="zoom-btn" data-i="' + i + '" title="Zoom to these readings" aria-label="Zoom to ' + name + ' elevated readings">Zoom</button></div>' : null;
-        }).catch(() => null))).then((lines) => {
-          if (run !== summaryRun) return; // a newer day was picked while this one was loading
-          const rows = lines.filter(Boolean);
-          summary.innerHTML = heading + (rows.length ? rows.join("") : "None this day");
+        }).filter(Boolean);
+        summary.innerHTML = heading + (rows.length ? rows.join("") : "None this day");
+      }
+
+      function showDay(te) {
+        if (!index || !te || !te.start) return;
+        const day = new Date(te.start).toISOString().slice(0, 10);
+        const run = ++dayRun;
+        burns.definitionExpression = "Day = '" + day + "'";
+        dispersant.definitionExpression = "Day = '" + day + "'";
+        Promise.all(airLayers.map((l) => fetchDay(l, day))).then((sets) => {
+          if (run !== dayRun) return; // a newer day was picked while this one was loading
+          dayPoints = sets;
+          summaryDay = day;
+          updateSummary(day);
+          airLayers.forEach((l, i) => showPoints(l, sets[i], day));
         });
       }
 
-      // PM2.5 and VOC are too large to filter in the browser, so the server sends only the selected day.
-      function showDay(te) {
-        if (dataFailed || !te || !te.start) return;
-        const d = new Date(te.start).toISOString().slice(0, 10);
-        const where = "ActiveDate = timestamp '" + d + " 00:00:00'" + (elevatedOnly ? " AND Severity IN ('Elevated', 'High', 'Severe')" : "");
-        pm25.definitionExpression = where;
-        voc.definitionExpression = where;
-        benzene.definitionExpression = where;
-        h2s.definitionExpression = where;
-        co.definitionExpression = where;
-        so2.definitionExpression = where;
-        updateSummary(d);
-      }
-      require(["esri/core/reactiveUtils"], (reactiveUtils) => {
+      fetch("data/index.json").then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then((data) => {
+        index = data;
+        const start = new Date(index.first + "T00:00:00Z");
+        const end = new Date(index.last + "T00:00:00Z");
+        timeSlider.fullTimeExtent = { start, end };
+        timeSlider.timeExtent = { start, end: start };
+        showDay(timeSlider.timeExtent);
         reactiveUtils.watch(() => timeSlider.timeExtent, showDay);
+      }).catch((err) => {
+        console.error("Map data failed to load:", err);
+        document.getElementById("timeSliderDiv").style.display = "none";
+        summary.innerHTML = "<b>Map data couldn't load.</b><br>Try reloading the page.";
+        toggle.style.display = "none";
       });
     });
   </script>
