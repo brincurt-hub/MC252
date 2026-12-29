@@ -117,6 +117,8 @@
 
       const burns = new GeoJSONLayer({
         url: "data/burns.geojson",
+        // Declared because the map library reads "YYYY-MM-DD" text as a date otherwise, and the day filter then matches nothing.
+        fields: [{ name: "Burn_No", type: "integer" }, { name: "Day", type: "string" }],
         title: "In-situ burns",
         definitionExpression: "1=0", // nothing shows until a day is picked
         outFields: ["*"],
@@ -136,6 +138,8 @@
 
       const dispersant = new GeoJSONLayer({
         url: "data/aerialdispersant.geojson",
+        // Declared because the map library reads "YYYY-MM-DD" text as a date otherwise, and the day filter then matches nothing.
+        fields: [{ name: "QUANTITY", type: "double" }, { name: "DISPERSANT", type: "double" }, { name: "Day", type: "string" }],
         title: "Aerial dispersant flights",
         definitionExpression: "1=0",
         outFields: ["*"],
