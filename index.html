@@ -159,6 +159,29 @@
         }
       });
 
+      // Surface oil extent: one polygon per day from NESDIS, in data/oil/<day>.json, loaded when that day is picked.
+      const oil = new FeatureLayer({
+        title: "Surface oil extent (NESDIS)",
+        source: [],
+        objectIdField: "ObjectID",
+        fields: [
+          { name: "ObjectID", type: "oid" },
+          { name: "ActiveDate", type: "date" }
+        ],
+        geometryType: "polygon",
+        spatialReference: wgs84,
+        renderer: { type: "simple", symbol: { type: "simple-fill", color: [74, 44, 20, 0.4], outline: { color: [74, 44, 20, 0.8], width: 0.6 } } },
+        popupTemplate: {
+          title: "Surface oil extent or anomaly",
+          content: [{
+            type: "fields",
+            fieldInfos: [{ fieldName: "ActiveDate", label: "Date", format: { dateFormat: "short-date" } }]
+          }]
+        }
+      });
+      oil.shownIds = [];
+      oil.queue = Promise.resolve();
+
       // Air readings: each pollutant has one file per month in data/<pollutant>/, loaded when a day in that month is picked.
       const sevColors = { "Not Detected": [100, 100, 100, 0.6], Low: [43, 147, 72, 0.85], Caution: [242, 193, 46, 0.9], Elevated: [240, 140, 0, 0.9], High: [214, 40, 40, 0.95], Severe: [106, 13, 131, 0.95] };
       const sevSizes = { "Not Detected": 4, Low: 6, Caution: 7, Elevated: 8, High: 9, Severe: 10 };
@@ -222,7 +245,7 @@
 
       const map = new Map({
         basemap: "arcgis/oceans",
-        layers: [pm25, voc, benzene, h2s, co, so2, dispersant, burns, wellhead]
+        layers: [oil, pm25, voc, benzene, h2s, co, so2, dispersant, burns, wellhead]
       });
 
       const view = new MapView({
@@ -296,6 +319,25 @@
         return layer.queue;
       }
 
+      // Swap the oil extent for the new day's. Days without one show nothing.
+      function showOil(day, run) {
+        const url = "data/oil/" + day + ".json";
+        if (!index.oil.includes(day)) cache[url] = Promise.resolve(null);
+        else if (!cache[url]) cache[url] = fetch(url).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .catch((err) => { delete cache[url]; console.error("Oil extent failed to load:", err); return null; });
+        cache[url].then((shape) => {
+          oil.queue = oil.queue.then(() => run !== dayRun ? null : oil.applyEdits({
+            deleteFeatures: oil.shownIds.map((objectId) => ({ objectId })),
+            addFeatures: shape ? [new Graphic({
+              geometry: { type: "polygon", rings: shape.rings, spatialReference: wgs84 },
+              attributes: { ActiveDate: Date.parse(day + "T00:00:00Z") }
+            })] : []
+          }).then((res) => {
+            oil.shownIds = res.addFeatureResults.filter((r) => !r.error).map((r) => r.objectId);
+          })).catch((err) => console.error(oil.title + " failed to update:", err));
+        });
+      }
+
       // Zoom buttons: zoom to that pollutant's Elevated, High and Severe readings for the selected day.
       summary.addEventListener("click", (e) => {
         const btn = e.target.closest(".zoom-btn");
@@ -328,6 +370,7 @@
         const run = ++dayRun;
         burns.definitionExpression = "Day = '" + day + "'";
         dispersant.definitionExpression = "Day = '" + day + "'";
+        showOil(day, run);
         Promise.all(airLayers.map((l) => fetchDay(l, day))).then((sets) => {
           if (run !== dayRun) return; // a newer day was picked while this one was loading
           dayPoints = sets;
