@@ -182,6 +182,57 @@
       oil.shownIds = [];
       oil.queue = Promise.resolve();
 
+      // Shoreline oiling from SCAT surveys: one file per survey day in data/scat/<day>.json, loaded when that day is picked.
+      // data/scat/days.json lists the days. Categories are in draw order, Heavy on top. Colors are from SCATSurveys.lyrx.
+      const scatClasses = [
+        ["Heavy", "Heavy", [250, 52, 17]],
+        ["Moderate", "Moderate", [255, 170, 0]],
+        ["Light", "Light", [255, 255, 0]],
+        ["Very Light", "Very Light", [254, 246, 213]],
+        ["Heavy TB Oil", "Heavy Tarball", [250, 52, 17]], // not in the layer file, so it takes that file's "all other values" color
+        ["Moderate TB Oil", "Moderate Tarball", [178, 178, 178]],
+        ["Light TB Oil", "Light Tarball", [78, 78, 78]],
+        ["Negligible TB Oil", "Negligible Tarball", [225, 225, 225]],
+        ["NOO", "No Oil Observed (NOO)", [0, 112, 255]]
+      ];
+      const scat = new FeatureLayer({
+        title: "Shoreline oiling (SCAT surveys)",
+        source: [],
+        objectIdField: "ObjectID",
+        fields: [
+          { name: "ObjectID", type: "oid" },
+          { name: "OilingCat", type: "string" },
+          { name: "Label", type: "string" },
+          { name: "DrawOrder", type: "integer" },
+          { name: "ActiveDate", type: "date" }
+        ],
+        geometryType: "polyline",
+        spatialReference: wgs84,
+        renderer: {
+          type: "unique-value",
+          field: "OilingCat",
+          legendOptions: { title: "Oiling Category" },
+          uniqueValueInfos: scatClasses.map(([value, label, color]) => ({
+            value, label, symbol: { type: "simple-line", color, width: 2, cap: "round", join: "round" }
+          }))
+        },
+        orderBy: [{ field: "DrawOrder", order: "ascending" }], // heaviest oiling on top
+        popupTemplate: {
+          title: "Shoreline oiling: {Label}",
+          content: [{
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "Label", label: "Oiling category" },
+              { fieldName: "ActiveDate", label: "Survey date", format: { dateFormat: "short-date" } }
+            ]
+          }]
+        }
+      });
+      scat.shownIds = [];
+      scat.queue = Promise.resolve();
+      const scatDays = fetch("data/scat/days.json").then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then((d) => new Set(d.days)).catch((err) => { console.error("SCAT survey days failed to load:", err); return new Set(); });
+
       // Air readings: each pollutant has one file per month in data/<pollutant>/, loaded when a day in that month is picked.
       const sevColors = { "Not Detected": [100, 100, 100, 0.6], Low: [43, 147, 72, 0.85], Caution: [242, 193, 46, 0.9], Elevated: [240, 140, 0, 0.9], High: [214, 40, 40, 0.95], Severe: [106, 13, 131, 0.95] };
       const sevSizes = { "Not Detected": 4, Low: 6, Caution: 7, Elevated: 8, High: 9, Severe: 10 };
@@ -245,7 +296,7 @@
 
       const map = new Map({
         basemap: "arcgis/oceans",
-        layers: [oil, pm25, voc, benzene, h2s, co, so2, dispersant, burns, wellhead]
+        layers: [oil, scat, pm25, voc, benzene, h2s, co, so2, dispersant, burns, wellhead]
       });
 
       const view = new MapView({
@@ -338,6 +389,28 @@
         });
       }
 
+      // Swap the SCAT survey lines for the new day's. Days without surveys show nothing.
+      function showScat(day, run) {
+        const url = "data/scat/" + day + ".json";
+        scatDays.then((days) => {
+          if (!days.has(day)) return [];
+          if (!cache[url]) cache[url] = fetch(url).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+            .catch((err) => { delete cache[url]; console.error("SCAT surveys failed to load:", err); return []; });
+          return cache[url];
+        }).then((lines) => {
+          const t = Date.parse(day + "T00:00:00Z");
+          scat.queue = scat.queue.then(() => run !== dayRun ? null : scat.applyEdits({
+            deleteFeatures: scat.shownIds.map((objectId) => ({ objectId })),
+            addFeatures: lines.map(([k, paths]) => new Graphic({
+              geometry: { type: "polyline", paths, spatialReference: wgs84 },
+              attributes: { OilingCat: scatClasses[k][0], Label: scatClasses[k][1], DrawOrder: k + 1, ActiveDate: t }
+            }))
+          }).then((res) => {
+            scat.shownIds = res.addFeatureResults.filter((r) => !r.error).map((r) => r.objectId);
+          })).catch((err) => console.error(scat.title + " failed to update:", err));
+        });
+      }
+
       // Zoom buttons: zoom to that pollutant's Elevated, High and Severe readings for the selected day.
       summary.addEventListener("click", (e) => {
         const btn = e.target.closest(".zoom-btn");
@@ -371,6 +444,7 @@
         burns.definitionExpression = "Day = '" + day + "'";
         dispersant.definitionExpression = "Day = '" + day + "'";
         showOil(day, run);
+        showScat(day, run);
         Promise.all(airLayers.map((l) => fetchDay(l, day))).then((sets) => {
           if (run !== dayRun) return; // a newer day was picked while this one was loading
           dayPoints = sets;
